@@ -26,3 +26,8 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-ra"
+
+[tool.pyright]
+include = ["visual_effects"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
