@@ -2,7 +2,9 @@ import numpy as np
 import pytest
 
 from visual_effects import VisualEffectManager
-from visual_effects.particles import DiscoLights, HeartConfetti, Thunderstorm
+from visual_effects.disco_lights import DiscoLights
+from visual_effects.heart_confetti import HeartConfetti
+from visual_effects.thunderstorm import Thunderstorm
 
 
 @pytest.mark.parametrize(
