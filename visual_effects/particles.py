@@ -154,23 +154,40 @@ class HeartConfetti:
         cv2.fillPoly(frame, [shadow_points], (25, 20, 65), cv2.LINE_AA)
         cv2.fillPoly(frame, [points], color, cv2.LINE_AA)
 
-        highlight = frame.copy()
         highlight_center = (
             center_x - max(2, size // 5),
             center_y - max(2, size // 4),
         )
-        cv2.ellipse(
-            highlight,
-            highlight_center,
-            (max(2, size // 4), max(2, size // 7)),
-            -25,
-            0,
-            360,
-            (245, 225, 255),
-            -1,
-            cv2.LINE_AA,
-        )
-        cv2.addWeighted(highlight, 0.32 * alpha, frame, 1.0 - 0.32 * alpha, 0, frame)
+        radius_x = max(2, size // 4)
+        radius_y = max(2, size // 7)
+        x1 = max(0, highlight_center[0] - radius_x - 1)
+        y1 = max(0, highlight_center[1] - radius_y - 1)
+        x2 = min(frame.shape[1], highlight_center[0] + radius_x + 2)
+        y2 = min(frame.shape[0], highlight_center[1] + radius_y + 2)
+
+        if x1 < x2 and y1 < y2:
+            highlight_roi = frame[y1:y2, x1:x2]
+            highlight = highlight_roi.copy()
+            local_center = (highlight_center[0] - x1, highlight_center[1] - y1)
+            cv2.ellipse(
+                highlight,
+                local_center,
+                (radius_x, radius_y),
+                -25,
+                0,
+                360,
+                (245, 225, 255),
+                -1,
+                cv2.LINE_AA,
+            )
+            cv2.addWeighted(
+                highlight,
+                0.32 * alpha,
+                highlight_roi,
+                1.0 - 0.32 * alpha,
+                0,
+                dst=highlight_roi,
+            )
 
 
 class Thunderstorm:
@@ -309,26 +326,31 @@ class DiscoLights:
     def render(self, frame: np.ndarray, delta_time: float) -> None:
         self.elapsed += delta_time
         height, width = frame.shape[:2]
+        scale = 0.25
+        small_width = max(1, round(width * scale))
+        small_height = max(1, round(height * scale))
         fixture_count = 10
-        fixture_y = max(8, int(height * 0.025))
-        beam_end_y = int(height * 1.02)
-        glow = np.zeros_like(frame)
-        beams = np.zeros_like(frame)
+        fixture_y = max(2, int(small_height * 0.025))
+        beam_end_y = small_height
+        glow = np.zeros((small_height, small_width, 3), dtype=np.uint8)
+        beams = np.zeros_like(glow)
 
         for index in range(fixture_count):
             phase = self.elapsed * 2.8 + index * 1.17
-            anchor_x = int((index + 0.5) * width / fixture_count)
-            sweep = math.sin(phase) * width * 0.28
-            target_x = int(np.clip(anchor_x + sweep, 0, width - 1))
+            anchor_x = int((index + 0.5) * small_width / fixture_count)
+            sweep = math.sin(phase) * small_width * 0.28
+            target_x = int(np.clip(anchor_x + sweep, 0, small_width - 1))
             color = self.COLORS[
                 int(self.elapsed * 3.2 + index * 1.7) % len(self.COLORS)
             ]
-            spread = int(width * (0.045 + 0.025 * (0.5 + 0.5 * math.sin(phase * 1.6))))
+            spread = max(2, int(small_width * (
+                0.045 + 0.025 * (0.5 + 0.5 * math.sin(phase * 1.6))
+            )))
 
             outer_beam = np.array(
                 [
-                    (anchor_x - 3, fixture_y),
-                    (anchor_x + 3, fixture_y),
+                    (anchor_x - 1, fixture_y),
+                    (anchor_x + 1, fixture_y),
                     (target_x + spread, beam_end_y),
                     (target_x - spread, beam_end_y),
                 ],
@@ -338,37 +360,44 @@ class DiscoLights:
 
             inner_beam = np.array(
                 [
-                    (anchor_x - 2, fixture_y),
-                    (anchor_x + 2, fixture_y),
-                    (target_x + max(2, spread // 5), beam_end_y),
-                    (target_x - max(2, spread // 5), beam_end_y),
+                    (anchor_x, fixture_y),
+                    (anchor_x + 1, fixture_y),
+                    (target_x + max(1, spread // 5), beam_end_y),
+                    (target_x - max(1, spread // 5), beam_end_y),
                 ],
                 dtype=np.int32,
             )
-            cv2.fillPoly(glow, [inner_beam], tuple(min(255, c + 45) for c in color), cv2.LINE_AA)
+            brighter_color = tuple(min(255, channel + 45) for channel in color)
+            cv2.fillPoly(glow, [inner_beam], brighter_color, cv2.LINE_AA)
 
             for ray_offset in (-0.55, 0.0, 0.55):
                 ray_target = int(
-                    np.clip(target_x + spread * ray_offset, 0, width - 1)
+                    np.clip(target_x + spread * ray_offset, 0, small_width - 1)
                 )
+                ray_color = tuple(min(255, channel + 70) for channel in color)
                 cv2.line(
                     glow,
                     (anchor_x, fixture_y),
                     (ray_target, beam_end_y),
-                    tuple(min(255, c + 70) for c in color),
-                    max(1, width // 700),
+                    ray_color,
+                    1,
                     cv2.LINE_AA,
                 )
 
-        blur_size = max(9, (min(width, height) // 18) | 1)
+        blur_size = max(3, (min(small_width, small_height) // 18) | 1)
         blurred_glow = cv2.GaussianBlur(glow, (blur_size, blur_size), 0)
-        cv2.addWeighted(frame, 1.0, beams, 0.16, 0, frame)
-        cv2.addWeighted(frame, 1.0, blurred_glow, 0.42, 0, frame)
+        beams_full = cv2.resize(beams, (width, height), interpolation=cv2.INTER_LINEAR)
+        glow_full = cv2.resize(
+            blurred_glow,
+            (width, height),
+            interpolation=cv2.INTER_LINEAR,
+        )
+        cv2.addWeighted(frame, 1.0, beams_full, 0.16, 0, frame)
+        cv2.addWeighted(frame, 1.0, glow_full, 0.42, 0, frame)
 
         strobe_phase = (self.elapsed * 5.5) % 1.0
         if strobe_phase < 0.10:
-            flash = np.full_like(frame, (245, 245, 255))
-            cv2.addWeighted(flash, 0.12, frame, 0.88, 0, frame)
+            cv2.convertScaleAbs(frame, alpha=0.88, beta=18, dst=frame)
 
         for index in range(fixture_count):
             anchor_x = int((index + 0.5) * width / fixture_count)
