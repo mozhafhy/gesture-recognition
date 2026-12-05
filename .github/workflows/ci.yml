@@ -29,5 +29,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --extra dev
 
+      - name: Check visual effect contracts
+        run: uvx --from pyright==1.1.407 pyright
+
       - name: Run tests with coverage
         run: uv run pytest --cov=vision --cov=collector --cov=inference --cov=visual_effects --cov-report=term-missing
