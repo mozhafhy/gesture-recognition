@@ -1,3 +1,4 @@
+from threading import Condition, Event, Thread
 from typing import Self
 
 import cv2
@@ -16,6 +17,13 @@ class Camera:
         self.height = height
         self.fps = fps
         self.capture: cv2.VideoCapture | None = None
+        self._condition = Condition()
+        self._stop_event = Event()
+        self._capture_thread: Thread | None = None
+        self._latest_frame = None
+        self._frame_number = 0
+        self._consumed_frame_number = 0
+        self._read_failed = False
 
     def open(self) -> None:
         if self.capture is not None and self.capture.isOpened():
@@ -32,17 +40,55 @@ class Camera:
         capture.set(cv2.CAP_PROP_FPS, self.fps)
 
         self.capture = capture
+        self._stop_event.clear()
+        self._latest_frame = None
+        self._frame_number = 0
+        self._consumed_frame_number = 0
+        self._read_failed = False
+        self._capture_thread = Thread(
+            target=self._capture_frames,
+            name="camera-capture",
+            daemon=True,
+        )
+        self._capture_thread.start()
+
+    def _capture_frames(self) -> None:
+        capture = self.capture
+        if capture is None:
+            return
+
+        while not self._stop_event.is_set():
+            success, frame = capture.read()
+            if not success or frame is None:
+                with self._condition:
+                    self._read_failed = True
+                    self._condition.notify_all()
+                break
+
+            with self._condition:
+                self._latest_frame = frame
+                self._frame_number += 1
+                self._condition.notify_all()
 
     def read(self) -> tuple[bool, cv2.typing.MatLike | None]:
         if self.capture is None or not self.capture.isOpened():
             raise RuntimeError("Camera is not opened")
 
-        success, frame = self.capture.read()
+        with self._condition:
+            has_new_frame = self._condition.wait_for(
+                lambda: (
+                    self._frame_number > self._consumed_frame_number
+                    or self._read_failed
+                    or self._stop_event.is_set()
+                ),
+                timeout=1.0,
+            )
 
-        if not success:
-            return False, None
+            if not has_new_frame or self._frame_number <= self._consumed_frame_number:
+                return False, None
 
-        return True, frame
+            self._consumed_frame_number = self._frame_number
+            return True, self._latest_frame.copy()
 
     def get_actual_fps(self) -> float:
         if self.capture is None or not self.capture.isOpened():
@@ -51,9 +97,18 @@ class Camera:
         return self.capture.get(cv2.CAP_PROP_FPS)
 
     def release(self) -> None:
-        if self.capture is not None:
-            self.capture.release()
+        self._stop_event.set()
+        capture = self.capture
+        if capture is not None:
+            capture.release()
             self.capture = None
+
+        with self._condition:
+            self._condition.notify_all()
+
+        if self._capture_thread is not None:
+            self._capture_thread.join(timeout=1.0)
+            self._capture_thread = None
 
     def __enter__(self) -> Self:
         self.open()
