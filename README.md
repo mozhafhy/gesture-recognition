@@ -55,10 +55,12 @@ Useful options:
 uv run python -m inference.realtime --help
 uv run python -m inference.realtime --camera 1
 uv run python -m inference.realtime --width 1280 --height 720 --fps 30
+uv run python -m inference.realtime --window-width 960 --window-height 540
+uv run python -m inference.realtime --inference-width 640 --vfx-fps 24
 uv run python -m inference.realtime --no-vfx
 ```
 
-Press `Q` or `ESC` to close the camera window. Use `--no-vfx` to compare inference without visual effects.
+Press `Q` or `ESC` to close the camera window. The window is resizable by dragging its edges. `--width` and `--height` set the camera capture resolution; `--window-width` and `--window-height` set the initial display-window size. MediaPipe processes a downscaled frame by default (`--inference-width 640`); set it to `0` to use the full capture frame. VFX updates at up to 24 FPS by default; use `--vfx-fps 0` to update every frame. Use `--no-vfx` to compare inference without visual effects.
 
 ## Dataset collection and training
 
