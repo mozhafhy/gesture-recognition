@@ -7,48 +7,61 @@ class LandmarkProcessor:
     HANDS_ORDER = ("Right", "Left")
     LANDMARK_COUNT = 21
 
+    
     def process(
         self,
         detected_hands: dict[str, DetectedHand],
     ) -> np.ndarray | None:
-        if not all(handedness in detected_hands for handedness in self.HANDS_ORDER):
+        if not all(
+            handedness in detected_hands
+            for handedness in self.HANDS_ORDER
+        ):
             return None
 
         features = []
 
         for handedness in self.HANDS_ORDER:
-            hand = detected_hands[handedness]
-
-            landmarks = hand.landmarks
-
-            if landmarks.shape != (self.LANDMARK_COUNT, 3):
-                raise ValueError(f"Invalid landmark shape: {landmarks.shape}")
-
-            if not np.isfinite(landmarks).all():
-                raise ValueError("Landmarks contain NaN or infinity")
-
-            normalized = self._normalize_shape(landmarks)
-
-            wrist_position = landmarks[0][:2]
-
-            hand_features = np.concatenate(
-                [
-                    normalized.flatten(),
-                    wrist_position,
-                ]
+            features.extend(
+                self._build_hand_features(
+                    detected_hands[handedness]
+                )
             )
 
-            features.extend(hand_features)
-
-        result = np.asarray(
-            features,
-            dtype=np.float32,
-        )
+        result = np.asarray(features, dtype=np.float32)
 
         if result.shape != (130,):
-            raise ValueError(f"Invalid feature vector: {result.shape}")
+            raise ValueError(
+                f"Invalid feature vector: {result.shape}"
+            )
 
         return result
+
+
+    def _build_hand_features(
+        self,
+        hand: DetectedHand,
+    ) -> np.ndarray:
+        landmarks = hand.landmarks
+
+        if landmarks.shape != (self.LANDMARK_COUNT, 3):
+            raise ValueError(
+                f"Invalid landmark shape: {landmarks.shape}"
+            )
+
+        if not np.isfinite(landmarks).all():
+            raise ValueError(
+                "Landmarks contain NaN or infinity"
+            )
+
+        normalized = self._normalize_shape(landmarks)
+
+        return np.concatenate(
+            [
+                normalized.flatten(),
+                landmarks[0][:2],
+            ]
+        )
+
 
     def _normalize_shape(
         self,

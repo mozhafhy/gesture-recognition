@@ -52,6 +52,9 @@ class GestureRegistry:
         if not normalized_name:
             return
 
+        if len(normalized_name) > self.MAX_NAME_LENGTH:
+            return
+
         if not re.fullmatch(
             r"[a-z0-9_]+",
             normalized_name,

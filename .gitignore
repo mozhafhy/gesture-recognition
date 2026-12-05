@@ -5,9 +5,16 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest*
 
 # Virtual environments
 .venv
 
 # raw files
 raw/
+
+# tests
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
