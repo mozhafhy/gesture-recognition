@@ -71,7 +71,7 @@ def test_fit_frame_to_window_preserves_aspect_ratio() -> None:
 
     assert result.shape == (800, 800, 3)
     np.testing.assert_array_equal(result[0, 0], [0, 0, 0])
-    np.testing.assert_array_equal(result[100, 100], [255, 255, 255])
+    np.testing.assert_array_equal(result[100, 300], [255, 255, 255])
 
 
 def test_fit_frame_to_window_handles_wide_window() -> None:
