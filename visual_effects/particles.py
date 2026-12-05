@@ -301,7 +301,6 @@ class DiscoLights:
 
     def __init__(self) -> None:
         self.elapsed = 0.0
-        self.random = np.random.default_rng(31)
 
     def start(self, frame_shape: tuple[int, ...]) -> None:
         del frame_shape
@@ -361,7 +360,7 @@ class DiscoLights:
                     cv2.LINE_AA,
                 )
 
-        blur_size = max( nine := 9, (min(width, height) // 18) | 1)
+        blur_size = max(9, (min(width, height) // 18) | 1)
         blurred_glow = cv2.GaussianBlur(glow, (blur_size, blur_size), 0)
         cv2.addWeighted(frame, 1.0, beams, 0.16, 0, frame)
         cv2.addWeighted(frame, 1.0, blurred_glow, 0.42, 0, frame)
