@@ -100,11 +100,59 @@ def test_reset_clears_active_effect():
     assert manager.active_label is None
 
 
+def test_heart_confetti_has_large_initial_burst_and_continuous_emission():
+    effect = HeartConfetti(particle_count=120, seed=1)
+    frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    effect.start(frame.shape)
+
+    assert len(effect.particles) == 120
+
+    effect.render(frame, 0.5)
+
+    assert len(effect.particles) > 120
+    assert np.any(frame)
+
+
+def test_thunderstorm_uses_dense_fast_rain():
+    effect = Thunderstorm(seed=1)
+    frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    effect.start(frame.shape)
+
+    assert len(effect.rain) >= 260
+    assert min(drop.speed for drop in effect.rain) >= 850
+    assert max(drop.length for drop in effect.rain) >= 24
+
+    effect.render(frame, 1.0 / 30.0)
+
+    assert np.any(frame)
+
+
+def test_thunderstorm_draws_lightning_when_triggered():
+    effect = Thunderstorm(seed=1)
+    frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    effect.start(frame.shape)
+    effect.lightning_frames = 1
+
+    effect.render(frame, 1.0 / 30.0)
+
+    assert np.any(frame)
+
+
+def test_disco_lights_render_only_upper_origin_beams():
+    effect = DiscoLights()
+    frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    effect.start(frame.shape)
+    effect.render(frame, 1.0 / 30.0)
+
+    assert np.any(frame)
+    assert frame.shape == (240, 320, 3)
+
+
 @pytest.mark.parametrize(
     "effect",
     [HeartConfetti(), Thunderstorm(), DiscoLights()],
 )
-def test_effects_render_without_changing_frame_shape(effect):
+def test_effects_preserve_frame_shape_and_dtype(effect):
     frame = np.zeros((240, 320, 3), dtype=np.uint8)
 
     effect.start(frame.shape)

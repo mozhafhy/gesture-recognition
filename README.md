@@ -6,11 +6,11 @@ Real-time two-hand static gesture recognition using MediaPipe hand landmarks and
 
 | Model label | Visual effect |
 | --- | --- |
-| `love` / `heart_hands` | Falling heart confetti |
-| `thumbs_down` / `thumb_down` | Rain and periodic lightning |
-| `metal_pose` / `metal` | Animated disco lights and equalizer |
+| `love` / `heart_hands` | Dense, glossy 3D-style heart confetti |
+| `thumbs_down` / `thumb_down` | Heavy diagonal rain, branching lightning, and brief flashes |
+| `metal_pose` / `metal` | Colorful moving spotlights shining down from the top of the frame |
 
-Visual effects are drawn directly onto OpenCV frames. They use NumPy and OpenCV only; no external image assets are required. Effects start when the smoothed prediction changes, so holding a gesture does not restart its animation every frame.
+Visual effects are drawn directly onto OpenCV frames. Love emits a large initial burst of glossy hearts followed by continuous particles; thumbs down triggers dense, fast rain and branching lightning; metal pose projects moving multicolored beams from overhead fixtures. They use NumPy and OpenCV only; no external image assets are required. Effects start when the smoothed prediction changes, so holding a gesture does not restart its animation every frame.
 
 ## Requirements
 
