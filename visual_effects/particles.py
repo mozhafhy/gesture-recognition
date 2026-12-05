@@ -39,8 +39,6 @@ class HeartConfetti:
             )
 
     def render(self, frame: np.ndarray, delta_time: float) -> None:
-        height, width = frame.shape[:2]
-        overlay = frame.copy()
         alive: list[HeartParticle] = []
 
         for particle in self.particles:
@@ -53,19 +51,16 @@ class HeartConfetti:
             particle.y += particle.velocity_y * delta_time * 30.0
 
             progress = particle.age / particle.lifetime
-            alpha = min(1.0, (1.0 - progress) * 2.0)
-            color = self._color(progress)
             self._draw_heart(
-                overlay,
+                frame,
                 int(particle.x),
                 int(particle.y),
                 particle.size,
-                color,
+                self._color(progress),
             )
             alive.append(particle)
 
         self.particles = alive
-        cv2.addWeighted(overlay, 0.82, frame, 0.18, 0, frame)
 
     @staticmethod
     def _color(progress: float) -> tuple[int, int, int]:
@@ -134,15 +129,16 @@ class Thunderstorm:
             self.lightning_frames = 9
             self.flash_frames = 2
 
-        rain_color = (190, 160, 100)
         for index, (x, y, length) in enumerate(self.rain):
-            end_y = y + length
-            cv2.line(frame, (x, y), (x - 5, end_y), rain_color, 1, cv2.LINE_AA)
-            self.rain[index] = (
-                (x - 2) % width,
-                (y + 22) % height,
-                length,
+            cv2.line(
+                frame,
+                (x, y),
+                (x - 5, y + length),
+                (190, 160, 100),
+                1,
+                cv2.LINE_AA,
             )
+            self.rain[index] = ((x - 2) % width, (y + 22) % height, length)
 
         if self.lightning_frames > 0:
             self._draw_lightning(frame)
@@ -182,7 +178,6 @@ class DiscoLights:
         height, width = frame.shape[:2]
         overlay = frame.copy()
         phase = self.elapsed * 4.0
-
         beam_colors = [
             (255, 50, 180),
             (40, 220, 255),
