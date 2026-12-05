@@ -1,6 +1,6 @@
 # Adding a Visual Effect (VFX)
 
-This guide explains how to add a visual effect for a new gesture without putting every implementation in one file. Each effect has its own module under `visual_effects/`. `VisualEffectManager` is responsible only for mapping gesture labels to effect instances and managing the active effect.
+This guide explains how to add a visual effect for a new gesture without putting every implementation in one file. Each effect has its own module under `visual_effects/particles/`. `VisualEffectManager` is responsible only for mapping gesture labels to effect instances and managing the active effect.
 
 ## Module structure
 
@@ -8,19 +8,24 @@ This guide explains how to add a visual effect for a new gesture without putting
 visual_effects/
 ├── __init__.py
 ├── manager.py
-├── heart_confetti.py
-├── thunderstorm.py
-└── disco_lights.py
+├── protocols.py
+└── particles/
+    ├── __init__.py
+    ├── heart_confetti.py
+    ├── thunderstorm.py
+    └── disco_lights.py
 ```
 
 Use one module per effect, or per closely related family of effects. Keep dataclasses and private helpers used by only one effect in that effect's module. If a helper becomes shared by multiple effects, move it into a separate module whose name reflects its responsibility.
 
-## Effect interface
+## Effect contract
 
-Every effect class must implement two methods:
+Every effect must satisfy the structural `VisualEffect` protocol defined in `visual_effects/protocols.py`:
 
 - `start(frame_shape)`: initializes or resets the effect when its gesture becomes active. `frame_shape` follows NumPy's shape convention: `(height, width, channels)`.
 - `render(frame, delta_time)`: draws the effect directly onto the supplied OpenCV frame. `delta_time` is the elapsed time in seconds since the previous update.
+
+An effect does not need to inherit from `VisualEffect`. Python's structural typing checks whether the class provides the required methods with compatible signatures. The manager's registry is annotated as `dict[str, VisualEffect]`, so incompatible implementations can be caught by Pyright.
 
 Minimal implementation example:
 
@@ -46,7 +51,7 @@ class Sparkles:
         cv2.circle(frame, center, radius, (255, 220, 100), 2, cv2.LINE_AA)
 ```
 
-Save this class as `visual_effects/sparkles.py`. This example only demonstrates the required interface; replace the circle with the simulation or composition required by your effect.
+Save this class as `visual_effects/particles/sparkles.py`. This example only demonstrates the required contract; replace the circle with the simulation or composition required by your effect.
 
 ### Implementation rules
 
@@ -65,7 +70,7 @@ Open `visual_effects/manager.py`.
 **1. Import the new class:**
 
 ```python
-from visual_effects.sparkles import Sparkles
+from visual_effects.particles.sparkles import Sparkles
 ```
 
 **2. Add canonical labels and aliases to `LABELS`:**
@@ -83,13 +88,13 @@ A key is a label that the classifier may produce after normalization to lowercas
 **3. Register an effect instance in `__init__`:**
 
 ```python
-self.effects = {
+self.effects: dict[str, VisualEffect] = {
     # Existing effects
     "sparkles": Sparkles(),
 }
 ```
 
-Every canonical value returned by `LABELS` must match a key in `self.effects`. Otherwise, the manager will fail when that gesture is detected.
+Import `VisualEffect` from `visual_effects.protocols` if it is not already imported. Every canonical value returned by `LABELS` must match a key in `self.effects`. Otherwise, the manager will fail when that gesture is detected.
 
 ## Add the gesture to the dataset and model
 
@@ -120,7 +125,7 @@ Basic test example:
 ```python
 import numpy as np
 
-from visual_effects.sparkles import Sparkles
+from visual_effects.particles.sparkles import Sparkles
 
 
 def test_sparkles_preserves_frame_shape_and_dtype():
@@ -135,20 +140,22 @@ def test_sparkles_preserves_frame_shape_and_dtype():
     assert np.any(frame)
 ```
 
-Run the relevant tests and then the full test suite:
+Run static contract checking and the relevant tests:
 
 ```bash
+uvx --from pyright==1.1.407 pyright
 uv run pytest tests/test_visual_effects.py
 uv run pytest
 ```
 
 ## Checklist
 
-- [ ] Create a module at `visual_effects/<effect_name>.py`.
-- [ ] Implement `start(frame_shape)` and `render(frame, delta_time)`.
+- [ ] Create a module at `visual_effects/particles/<effect_name>.py`.
+- [ ] Implement the `VisualEffect` protocol: `start(frame_shape)` and `render(frame, delta_time)`.
 - [ ] Reset animation state in `start()`.
 - [ ] Add classifier labels and aliases to `LABELS`.
 - [ ] Register the effect in `self.effects` using the same canonical key.
 - [ ] Collect data and retrain the model if the gesture label is not already supported.
 - [ ] Add tests for the effect and manager.
-- [ ] Run `uv run pytest` and verify that it passes.
+- [ ] Run Pyright and `uv run pytest` and verify that both pass.
+```
