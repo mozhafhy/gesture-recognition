@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from config import CAMERA_MIRROR
 from inference.predictor import GesturePredictor
@@ -20,6 +21,8 @@ DEFAULT_HAND_MODEL_PATH = PROJECT_ROOT / "models" / "mediapipe" / "hand_landmark
 
 WINDOW_NAME = "Two-Hand Gesture Recognition"
 SMOOTHING_WINDOW_SIZE = 7
+DEFAULT_INFERENCE_WIDTH = 640
+DEFAULT_VFX_FPS = 24
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -30,9 +33,23 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL_PATH, help="Trained gesture classifier path.")
     parser.add_argument("--metadata", type=Path, default=DEFAULT_METADATA_PATH, help="Model metadata path.")
     parser.add_argument("--hand-model", type=Path, default=DEFAULT_HAND_MODEL_PATH, help="MediaPipe HandLandmarker model path.")
-    parser.add_argument("--width", type=int, default=1280, help="Camera frame width.")
-    parser.add_argument("--height", type=int, default=720, help="Camera frame height.")
+    parser.add_argument("--width", type=int, default=1280, help="Camera capture width.")
+    parser.add_argument("--height", type=int, default=720, help="Camera capture height.")
     parser.add_argument("--fps", type=int, default=30, help="Requested camera FPS.")
+    parser.add_argument(
+        "--inference-width",
+        type=int,
+        default=DEFAULT_INFERENCE_WIDTH,
+        help="Maximum frame width sent to MediaPipe. Use 0 to disable downscaling.",
+    )
+    parser.add_argument(
+        "--vfx-fps",
+        type=int,
+        default=DEFAULT_VFX_FPS,
+        help="Maximum visual-effect update rate. Use 0 to update every frame.",
+    )
+    parser.add_argument("--window-width", type=int, help="Initial video window width.")
+    parser.add_argument("--window-height", type=int, help="Initial video window height.")
     parser.add_argument(
         "--no-vfx",
         action="store_true",
@@ -93,7 +110,16 @@ def run_inference(
     height: int,
     requested_fps: int,
     enable_vfx: bool = True,
+    inference_width: int = DEFAULT_INFERENCE_WIDTH,
+    vfx_fps: int = DEFAULT_VFX_FPS,
+    window_width: int | None = None,
+    window_height: int | None = None,
 ) -> None:
+    if width <= 0 or height <= 0:
+        raise ValueError("Camera width and height must be positive.")
+    if inference_width < 0 or vfx_fps < 0:
+        raise ValueError("Inference width and VFX FPS cannot be negative.")
+
     processor = LandmarkProcessor()
     predictor = GesturePredictor(
         model_path=model_path,
@@ -112,12 +138,22 @@ def run_inference(
 
     frame_count = 0
     previous_time = time.perf_counter()
+    previous_vfx_time = previous_time
     smoothed_fps = 0.0
+    vfx_interval = 1.0 / vfx_fps if vfx_fps > 0 else 0.0
+    vfx_overlay = None
+    last_vfx_label = None
 
     try:
         camera.open()
+        cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(
+            WINDOW_NAME,
+            window_width or width,
+            window_height or height,
+        )
         print("Real-time inference dimulai.")
-        print("Tekan Q atau ESC untuk keluar.")
+        print("Ubah ukuran jendela dengan menarik tepinya. Tekan Q atau ESC untuk keluar.")
 
         while True:
             success, frame = camera.read()
@@ -125,7 +161,17 @@ def run_inference(
                 print("Gagal membaca frame kamera.")
                 break
 
-            detected_hands = detector.detect(frame)
+            inference_frame = frame
+            if inference_width > 0 and frame.shape[1] > inference_width:
+                scale = inference_width / frame.shape[1]
+                inference_height = max(1, round(frame.shape[0] * scale))
+                inference_frame = cv2.resize(
+                    frame,
+                    (inference_width, inference_height),
+                    interpolation=cv2.INTER_AREA,
+                )
+
+            detected_hands = detector.detect(inference_frame)
             annotated_frame = detector.draw_landmarks(frame, detected_hands)
             hand_count = len(detected_hands)
 
@@ -159,7 +205,21 @@ def run_inference(
             frame_count += 1
 
             if effects is not None:
-                effects.render(annotated_frame, label, elapsed_time)
+                if vfx_overlay is None:
+                    vfx_overlay = np.zeros_like(annotated_frame)
+                should_update_vfx = (
+                    vfx_interval == 0.0
+                    or current_time - previous_vfx_time >= vfx_interval
+                    or label != last_vfx_label
+                )
+                if should_update_vfx:
+                    vfx_overlay.fill(0)
+                    effects_delta = current_time - previous_vfx_time
+                    effects.render(vfx_overlay, label, effects_delta)
+                    previous_vfx_time = current_time
+                    last_vfx_label = label
+
+                cv2.add(annotated_frame, vfx_overlay, dst=annotated_frame)
 
             display_frame = prepare_display_frame(
                 annotated_frame,
@@ -204,6 +264,10 @@ def main() -> None:
         height=arguments.height,
         requested_fps=arguments.fps,
         enable_vfx=not arguments.no_vfx,
+        inference_width=arguments.inference_width,
+        vfx_fps=arguments.vfx_fps,
+        window_width=arguments.window_width,
+        window_height=arguments.window_height,
     )
 
 
