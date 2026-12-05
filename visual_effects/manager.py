@@ -1,10 +1,12 @@
 import numpy as np
 
-from visual_effects.particles import DiscoLights, HeartConfetti, Thunderstorm
+from visual_effects.disco_lights import DiscoLights
+from visual_effects.heart_confetti import HeartConfetti
+from visual_effects.thunderstorm import Thunderstorm
 
 
 class VisualEffectManager:
-    """Routes smoothed gesture labels to lightweight OpenCV effects."""
+    """Routes smoothed gesture labels to their registered visual effects."""
 
     LABELS = {
         "love": "love",
