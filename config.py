@@ -1,19 +1,28 @@
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parent
 
-ASSETS_DIR = BASE_DIR / "assets"
-MODEL_PATH = ASSETS_DIR / "hand_landmarker.task"
+RAW_DIR = ROOT_DIR / "raw"
+DATASET_PATH = RAW_DIR / "gestures.csv"
+
+MEDIAPIPE_MODEL_PATH = (
+    ROOT_DIR / "models" / "mediapipe" / "hand_landmarker.task"
+)
 
 CAMERA_INDEX = 0
 CAMERA_WIDTH = 1280
 CAMERA_HEIGHT = 720
-CAMERA_FPS = 30
+TARGET_FPS = 30
 
 MAX_HANDS = 2
 
-MIN_HAND_DETECTION_CONFIDENCE = 0.5
-MIN_HAND_PRESENCE_CONFIDENCE = 0.5
-MIN_TRACKING_CONFIDENCE = 0.5
+COUNTDOWN_SECONDS = 3
+CAPTURE_DURATION_SECONDS = 5
+MIN_SAMPLES_PER_CLASS = 150
 
-MIRROR_CAMERA = True
+WINDOW_NAME = "Static Gesture Dataset Collector"
+
+BACKGROUND_WIDTH = 960
+BACKGROUND_HEIGHT = 540
+
+RAW_DIR.mkdir(parents=True, exist_ok=True)
