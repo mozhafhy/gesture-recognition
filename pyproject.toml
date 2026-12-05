@@ -31,3 +31,5 @@ addopts = "-ra"
 include = ["visual_effects"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
+venvPath = "."
+venv = ".venv"
