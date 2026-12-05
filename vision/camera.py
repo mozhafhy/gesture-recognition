@@ -30,7 +30,6 @@ class Camera:
             return
 
         capture = cv2.VideoCapture(self.camera_index)
-
         if not capture.isOpened():
             capture.release()
             raise RuntimeError(f"Unable to open camera index {self.camera_index}")
@@ -40,6 +39,9 @@ class Camera:
         capture.set(cv2.CAP_PROP_FPS, self.fps)
 
         self.capture = capture
+        self._start_capture_thread()
+
+    def _start_capture_thread(self) -> None:
         self._stop_event.clear()
         self._latest_frame = None
         self._frame_number = 0
@@ -58,11 +60,17 @@ class Camera:
             return
 
         while not self._stop_event.is_set():
-            success, frame = capture.read()
+            try:
+                result = capture.read()
+                if not isinstance(result, tuple) or len(result) != 2:
+                    raise RuntimeError("Camera returned an invalid frame result")
+                success, frame = result
+            except Exception:
+                self._mark_read_failed()
+                break
+
             if not success or frame is None:
-                with self._condition:
-                    self._read_failed = True
-                    self._condition.notify_all()
+                self._mark_read_failed()
                 break
 
             with self._condition:
@@ -70,9 +78,24 @@ class Camera:
                 self._frame_number += 1
                 self._condition.notify_all()
 
+    def _mark_read_failed(self) -> None:
+        with self._condition:
+            self._read_failed = True
+            self._condition.notify_all()
+
     def read(self) -> tuple[bool, cv2.typing.MatLike | None]:
-        if self.capture is None or not self.capture.isOpened():
+        capture = self.capture
+        if capture is None or not capture.isOpened():
             raise RuntimeError("Camera is not opened")
+
+        if self._capture_thread is None:
+            result = capture.read()
+            if not isinstance(result, tuple) or len(result) != 2:
+                return False, None
+            success, frame = result
+            if not success or frame is None:
+                return False, None
+            return True, frame
 
         with self._condition:
             has_new_frame = self._condition.wait_for(
@@ -84,7 +107,10 @@ class Camera:
                 timeout=1.0,
             )
 
-            if not has_new_frame or self._frame_number <= self._consumed_frame_number:
+            if (
+                not has_new_frame
+                or self._frame_number <= self._consumed_frame_number
+            ):
                 return False, None
 
             self._consumed_frame_number = self._frame_number
