@@ -158,4 +158,3 @@ uv run pytest
 - [ ] Collect data and retrain the model if the gesture label is not already supported.
 - [ ] Add tests for the effect and manager.
 - [ ] Run Pyright and `uv run pytest` and verify that both pass.
-```
