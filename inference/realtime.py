@@ -77,6 +77,12 @@ def draw_text(
     )
 
 
+def create_video_window(width: int, height: int) -> None:
+    window_flags = cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO
+    cv2.namedWindow(WINDOW_NAME, window_flags)
+    cv2.resizeWindow(WINDOW_NAME, width, height)
+
+
 def prepare_display_frame(frame, mirror: bool):
     if mirror:
         return cv2.flip(frame, 1)
@@ -146,11 +152,9 @@ def run_inference(
 
     try:
         camera.open()
-        cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
-        cv2.resizeWindow(
-            WINDOW_NAME,
-            window_width or width,
-            window_height or height,
+        create_video_window(
+            width=window_width or width,
+            height=window_height or height,
         )
         print("Real-time inference dimulai.")
         print("Ubah ukuran jendela dengan menarik tepinya. Tekan Q atau ESC untuk keluar.")
