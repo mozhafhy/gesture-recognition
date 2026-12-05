@@ -13,6 +13,7 @@ CAMERA_INDEX = 0
 CAMERA_WIDTH = 1280
 CAMERA_HEIGHT = 720
 TARGET_FPS = 30
+CAMERA_MIRROR = True
 
 MAX_HANDS = 2
 
@@ -24,5 +25,6 @@ WINDOW_NAME = "Static Gesture Dataset Collector"
 
 BACKGROUND_WIDTH = 960
 BACKGROUND_HEIGHT = 540
+
 
 RAW_DIR.mkdir(parents=True, exist_ok=True)
