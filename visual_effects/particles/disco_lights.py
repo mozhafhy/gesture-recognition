@@ -1,11 +1,12 @@
 import math
+from typing import ClassVar
 
 import cv2
 import numpy as np
 
 
 class DiscoLights:
-    COLORS = [
+    COLORS: ClassVar = [
         (255, 35, 210),
         (20, 220, 255),
         (80, 255, 65),

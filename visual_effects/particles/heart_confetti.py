@@ -1,5 +1,6 @@
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
+from typing import ClassVar
 
 import cv2
 import numpy as np
@@ -19,7 +20,7 @@ class HeartParticle:
 
 
 class HeartConfetti:
-    PALETTE = [
+    PALETTE: ClassVar = [
         (55, 55, 245),
         (90, 45, 255),
         (180, 55, 245),

@@ -1,3 +1,4 @@
+import itertools
 from dataclasses import dataclass
 
 import cv2
@@ -109,7 +110,7 @@ class Thunderstorm:
                     (int(np.clip(x, 0, self.width - 1)), min(y, self.height - 1))
                 )
 
-            for start, end in zip(points, points[1:]):
+            for start, end in itertools.pairwise(points):
                 cv2.line(frame, start, end, (255, 255, 225), 9, cv2.LINE_AA)
                 cv2.line(frame, start, end, (255, 255, 255), 3, cv2.LINE_AA)
 
@@ -123,6 +124,6 @@ class Thunderstorm:
             (int(np.clip(x + 35, 0, self.width - 1)), min(y + 45, self.height - 1)),
             (int(np.clip(x + 12, 0, self.width - 1)), min(y + 95, self.height - 1)),
         ]
-        for start, end in zip(points, points[1:]):
+        for start, end in itertools.pairwise(points):
             cv2.line(frame, start, end, (255, 255, 235), 5, cv2.LINE_AA)
             cv2.line(frame, start, end, (255, 255, 255), 2, cv2.LINE_AA)

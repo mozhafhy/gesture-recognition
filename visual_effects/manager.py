@@ -1,14 +1,16 @@
+from typing import ClassVar
+
 import numpy as np
 
-from visual_effects.disco_lights import DiscoLights
-from visual_effects.heart_confetti import HeartConfetti
-from visual_effects.thunderstorm import Thunderstorm
+from visual_effects.particles.disco_lights import DiscoLights
+from visual_effects.particles.heart_confetti import HeartConfetti
+from visual_effects.particles.thunderstorm import Thunderstorm
 
 
 class VisualEffectManager:
     """Routes smoothed gesture labels to their registered visual effects."""
 
-    LABELS = {
+    LABELS: ClassVar = {
         "love": "love",
         "heart": "love",
         "heart_hands": "love",
