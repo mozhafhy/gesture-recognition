@@ -6,13 +6,12 @@ from vision.hand_detector import DetectedHand
 class LandmarkProcessor:
     HANDS_ORDER = ("Right", "Left")
     LANDMARK_COUNT = 21
-    COORDINATE_COUNT = 3
 
     def process(
         self,
         detected_hands: dict[str, DetectedHand],
     ) -> np.ndarray | None:
-        if not all(hand in detected_hands for hand in self.HANDS_ORDER):
+        if not all(handedness in detected_hands for handedness in self.HANDS_ORDER):
             return None
 
         features = []
@@ -20,40 +19,49 @@ class LandmarkProcessor:
         for handedness in self.HANDS_ORDER:
             hand = detected_hands[handedness]
 
-            normalized_landmarks = self._normalize_shape(hand.landmarks)
+            landmarks = hand.landmarks
 
-            wrist_position = hand.landmarks[0][:2]
+            if landmarks.shape != (self.LANDMARK_COUNT, 3):
+                raise ValueError(f"Invalid landmark shape: {landmarks.shape}")
+
+            if not np.isfinite(landmarks).all():
+                raise ValueError("Landmarks contain NaN or infinity")
+
+            normalized = self._normalize_shape(landmarks)
+
+            wrist_position = landmarks[0][:2]
 
             hand_features = np.concatenate(
                 [
-                    normalized_landmarks.flatten(),
+                    normalized.flatten(),
                     wrist_position,
                 ]
             )
 
             features.extend(hand_features)
 
-        return np.asarray(features, dtype=np.float32)
+        result = np.asarray(
+            features,
+            dtype=np.float32,
+        )
+
+        if result.shape != (130,):
+            raise ValueError(f"Invalid feature vector: {result.shape}")
+
+        return result
 
     def _normalize_shape(
         self,
         landmarks: np.ndarray,
     ) -> np.ndarray:
-        wrist = landmarks[0]
+        relative = landmarks - landmarks[0]
 
-        relative_landmarks = landmarks - wrist
-
-        distances = np.linalg.norm(
-            relative_landmarks,
-            axis=1,
-        )
-
-        scale = np.max(distances)
+        scale = np.max(np.linalg.norm(relative, axis=1))
 
         if scale < 1e-6:
-            raise ValueError("Invalid landmarks: hand scale is too small")
+            raise ValueError("Hand scale is too small")
 
-        return relative_landmarks / scale
+        return relative / scale
 
     def feature_names(self) -> list[str]:
         names = []
@@ -65,7 +73,11 @@ class LandmarkProcessor:
                 for axis in ("x", "y", "z"):
                     names.append(f"{prefix}_shape_{landmark_index}_{axis}")
 
-            for axis in ("x", "y"):
-                names.append(f"{prefix}_wrist_{axis}")
+            names.extend(
+                [
+                    f"{prefix}_wrist_x",
+                    f"{prefix}_wrist_y",
+                ]
+            )
 
         return names
