@@ -399,12 +399,13 @@ class DiscoLights:
         if strobe_phase < 0.10:
             cv2.convertScaleAbs(frame, alpha=0.88, beta=18, dst=frame)
 
+        display_fixture_y = max(8, int(height * 0.025))
         for index in range(fixture_count):
             anchor_x = int((index + 0.5) * width / fixture_count)
             color = self.COLORS[
                 int(self.elapsed * 3.2 + index * 1.7) % len(self.COLORS)
             ]
             radius = max(5, width // 115)
-            cv2.circle(frame, (anchor_x, fixture_y), radius + 4, color, 2, cv2.LINE_AA)
-            cv2.circle(frame, (anchor_x, fixture_y), radius, (245, 245, 255), -1, cv2.LINE_AA)
-            cv2.circle(frame, (anchor_x, fixture_y), max(2, radius // 2), color, -1, cv2.LINE_AA)
+            cv2.circle(frame, (anchor_x, display_fixture_y), radius + 4, color, 2, cv2.LINE_AA)
+            cv2.circle(frame, (anchor_x, display_fixture_y), radius, (245, 245, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, (anchor_x, display_fixture_y), max(2, radius // 2), color, -1, cv2.LINE_AA)
