@@ -1,8 +1,8 @@
-# Panduan Menambahkan Visual Effect (VFX)
+# Adding a Visual Effect (VFX)
 
-Panduan ini menjelaskan cara menambahkan efek visual untuk gestur baru tanpa menumpuk seluruh implementasi di satu file. Setiap efek memiliki modul sendiri di `visual_effects/`, sedangkan `VisualEffectManager` hanya bertugas memetakan label gestur ke efek.
+This guide explains how to add a visual effect for a new gesture without putting every implementation in one file. Each effect has its own module under `visual_effects/`. `VisualEffectManager` is responsible only for mapping gesture labels to effect instances and managing the active effect.
 
-## Struktur modul
+## Module structure
 
 ```text
 visual_effects/
@@ -13,16 +13,16 @@ visual_effects/
 └── disco_lights.py
 ```
 
-Gunakan satu modul untuk satu efek atau satu keluarga efek yang erat kaitannya. Letakkan dataclass dan helper privat yang hanya dipakai efek tersebut di modul yang sama. Jika helper mulai dipakai beberapa efek, pindahkan helper itu ke modul bersama dengan nama yang mencerminkan tanggung jawabnya.
+Use one module per effect, or per closely related family of effects. Keep dataclasses and private helpers used by only one effect in that effect's module. If a helper becomes shared by multiple effects, move it into a separate module whose name reflects its responsibility.
 
-## Kontrak setiap efek
+## Effect interface
 
-Setiap kelas efek harus menyediakan dua metode:
+Every effect class must implement two methods:
 
-- `start(frame_shape)`: menginisialisasi atau mereset state ketika gestur mulai aktif. `frame_shape` mengikuti format NumPy, yaitu `(height, width, channels)`.
-- `render(frame, delta_time)`: menggambar efek langsung ke frame OpenCV yang diberikan. `delta_time` adalah waktu dalam detik sejak pembaruan sebelumnya.
+- `start(frame_shape)`: initializes or resets the effect when its gesture becomes active. `frame_shape` follows NumPy's shape convention: `(height, width, channels)`.
+- `render(frame, delta_time)`: draws the effect directly onto the supplied OpenCV frame. `delta_time` is the elapsed time in seconds since the previous update.
 
-Contoh implementasi minimal:
+Minimal implementation example:
 
 ```python
 import cv2
@@ -46,76 +46,76 @@ class Sparkles:
         cv2.circle(frame, center, radius, (255, 220, 100), 2, cv2.LINE_AA)
 ```
 
-Simpan sebagai `visual_effects/sparkles.py`. Contoh ini hanya kerangka untuk menunjukkan kontrak; ganti gambar lingkaran dengan simulasi atau komposisi yang dibutuhkan efekmu.
+Save this class as `visual_effects/sparkles.py`. This example only demonstrates the required interface; replace the circle with the simulation or composition required by your effect.
 
-### Aturan implementasi
+### Implementation rules
 
-1. Gambar ke objek `frame` yang diterima. Jangan membuka window atau membaca kamera dari dalam kelas efek.
-2. Jangan mengubah ukuran, jumlah channel, atau dtype frame. Inference mengharapkan frame BGR `uint8` dengan bentuk yang sama.
-3. Gunakan `delta_time` untuk gerakan berbasis waktu. Hindari mengasumsikan FPS selalu konstan.
-4. Reset seluruh state animasi di `start()`, termasuk particle list, timer, dan accumulator.
-5. Batasi jumlah partikel dan operasi per frame. Hindari alokasi frame penuh untuk setiap partikel.
-6. Gunakan random seed yang dapat dikontrol bila efek memerlukan randomness, agar tes bisa deterministik.
-7. Simpan aset eksternal hanya bila benar-benar diperlukan. Pastikan path aset tidak bergantung pada working directory.
+1. Draw onto the supplied `frame`. Do not open windows or capture camera input inside an effect class.
+2. Do not change the frame's dimensions, channel count, or dtype. Inference expects a BGR `uint8` frame with the original shape.
+3. Use `delta_time` for time-based motion. Do not assume that the frame rate is constant.
+4. Reset all animation state in `start()`, including particle lists, timers, and accumulators.
+5. Limit particle counts and per-frame work. Avoid allocating a full-frame image for every particle.
+6. Use a controllable random seed when an effect requires randomness, so tests can be deterministic.
+7. Add external assets only when necessary. Resolve asset paths independently of the process working directory.
 
-## Daftarkan efek ke manager
+## Register the effect with the manager
 
-Buka `visual_effects/manager.py`.
+Open `visual_effects/manager.py`.
 
-**1. Import kelas baru:**
+**1. Import the new class:**
 
 ```python
 from visual_effects.sparkles import Sparkles
 ```
 
-**2. Tambahkan label kanonis ke `LABELS`:**
+**2. Add canonical labels and aliases to `LABELS`:**
 
 ```python
 LABELS = {
-    # label lain yang sudah ada
+    # Existing labels
     "sparkles": "sparkles",
     "sparkle_hands": "sparkles",
 }
 ```
 
-Key adalah label yang mungkin keluar dari classifier setelah dinormalisasi menjadi huruf kecil dengan spasi diganti underscore. Value adalah nama efek kanonis. Tambahkan alias hanya jika memang ada beberapa variasi nama label yang harus diarahkan ke efek sama.
+A key is a label that the classifier may produce after normalization to lowercase with spaces replaced by underscores. The value is the canonical effect name. Add aliases only when multiple label variants should map to the same effect.
 
-**3. Daftarkan instance efek di `__init__`:**
+**3. Register an effect instance in `__init__`:**
 
 ```python
 self.effects = {
-    # efek lain yang sudah ada
+    # Existing effects
     "sparkles": Sparkles(),
 }
 ```
 
-Value yang dihasilkan `LABELS` harus memiliki key yang sama di `self.effects`. Jika tidak, manager akan gagal saat gestur tersebut terdeteksi.
+Every canonical value returned by `LABELS` must match a key in `self.effects`. Otherwise, the manager will fail when that gesture is detected.
 
-## Tambahkan gestur ke dataset dan model
+## Add the gesture to the dataset and model
 
-VFX hanya aktif jika classifier menghasilkan label gestur yang sesuai. Untuk gestur yang belum ada di model:
+A VFX is activated only when the classifier predicts its corresponding gesture label. If the gesture is not part of the current model:
 
-1. Jalankan `uv run python collect_data.py`.
-2. Daftarkan nama gestur baru melalui UI collector. Gunakan nama sederhana seperti `sparkles`; registry akan menormalisasi spasi dan tanda hubung menjadi underscore.
-3. Rekam sampel dengan variasi posisi, jarak, orientasi, pencahayaan, dan pengguna. Hindari dataset yang hanya berisi satu kondisi.
-4. Pastikan distribusi sampel tidak terlalu timpang dibanding label lain.
-5. Jalankan training dengan `uv run python -m training.train`.
-6. Jalankan inference dan periksa apakah label baru benar-benar muncul sebelum mengevaluasi VFX.
+1. Run `uv run python collect_data.py`.
+2. Register the new gesture name in the collector UI. Use a simple name such as `sparkles`. The registry converts spaces and hyphens to underscores and converts the name to lowercase.
+3. Record samples across different positions, distances, orientations, lighting conditions, and users. Avoid collecting samples under only one condition.
+4. Keep the sample distribution reasonably balanced across gesture labels.
+5. Train the classifier with `uv run python -m training.train`.
+6. Run inference and verify that the new label is actually predicted before evaluating the VFX.
 
-Jika label sudah ada di classifier dan hanya ingin mengganti nama yang ditampilkan atau menambah alias, tidak perlu mengumpulkan ulang data. Perbarui `LABELS` saja.
+If the gesture label is already present in the classifier and you only need to change its display name or add an alias, you do not need to collect data or retrain the model. Update `LABELS` instead.
 
-## Tambahkan tes
+## Add tests
 
-Buat atau perbarui `tests/test_visual_effects.py`. Minimal, uji bahwa:
+Create or update `tests/test_visual_effects.py`. At minimum, verify that:
 
-- label baru dinormalisasi ke nama efek kanonis;
-- manager memulai efek yang tepat ketika label berubah;
-- label yang sama tidak memanggil `start()` berulang kali;
-- `render()` tidak mengubah bentuk dan dtype frame;
-- efek menggambar sesuatu pada frame sintetis;
-- state direset saat efek dimulai ulang.
+- the new label is normalized to its canonical effect name;
+- the manager starts the correct effect when the active label changes;
+- the same label does not call `start()` repeatedly;
+- `render()` preserves the frame's shape and dtype;
+- the effect draws onto a synthetic frame;
+- the effect state is reset when it starts again.
 
-Contoh tes dasar:
+Basic test example:
 
 ```python
 import numpy as np
@@ -135,7 +135,7 @@ def test_sparkles_preserves_frame_shape_and_dtype():
     assert np.any(frame)
 ```
 
-Jalankan tes terkait dan seluruh suite:
+Run the relevant tests and then the full test suite:
 
 ```bash
 uv run pytest tests/test_visual_effects.py
@@ -144,11 +144,11 @@ uv run pytest
 
 ## Checklist
 
-- [ ] Modul baru dibuat di `visual_effects/<nama_efek>.py`.
-- [ ] Kelas menyediakan `start(frame_shape)` dan `render(frame, delta_time)`.
-- [ ] State animasi direset pada `start()`.
-- [ ] Label classifier ditambahkan ke `LABELS`.
-- [ ] Instance efek ditambahkan ke `self.effects` dengan key kanonis yang sama.
-- [ ] Gestur baru sudah dikumpulkan dan model dilatih jika label belum tersedia.
-- [ ] Tes efek dan manager ditambahkan.
-- [ ] `uv run pytest` lulus.
+- [ ] Create a module at `visual_effects/<effect_name>.py`.
+- [ ] Implement `start(frame_shape)` and `render(frame, delta_time)`.
+- [ ] Reset animation state in `start()`.
+- [ ] Add classifier labels and aliases to `LABELS`.
+- [ ] Register the effect in `self.effects` using the same canonical key.
+- [ ] Collect data and retrain the model if the gesture label is not already supported.
+- [ ] Add tests for the effect and manager.
+- [ ] Run `uv run pytest` and verify that it passes.
