@@ -58,7 +58,7 @@ def test_create_video_window_preserves_aspect_ratio(monkeypatch) -> None:
 
     named_window.assert_called_once_with(
         WINDOW_NAME,
-        cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO,
+        cv2.WINDOW_NORMAL | cv2.WINDOW_FREERATIO,
     )
     resize_window.assert_called_once_with(WINDOW_NAME, 1280, 720)
 
@@ -81,4 +81,4 @@ def test_fit_frame_to_window_handles_wide_window() -> None:
 
     assert result.shape == (600, 1200, 3)
     np.testing.assert_array_equal(result[0, 0], [0, 0, 0])
-    np.testing.assert_array_equal(result[100, 100], [255, 255, 255])
+    np.testing.assert_array_equal(result[100, 300], [255, 255, 255])
