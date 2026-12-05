@@ -40,3 +40,24 @@ def test_prepare_display_frame_does_not_modify_original() -> None:
     prepare_display_frame(frame, mirror=True)
 
     np.testing.assert_array_equal(frame, original)
+
+
+def test_create_video_window_preserves_aspect_ratio(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    import cv2
+
+    from inference.realtime import WINDOW_NAME, create_video_window
+
+    named_window = Mock()
+    resize_window = Mock()
+    monkeypatch.setattr(cv2, "namedWindow", named_window)
+    monkeypatch.setattr(cv2, "resizeWindow", resize_window)
+
+    create_video_window(width=1280, height=720)
+
+    named_window.assert_called_once_with(
+        WINDOW_NAME,
+        cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO,
+    )
+    resize_window.assert_called_once_with(WINDOW_NAME, 1280, 720)
