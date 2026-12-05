@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 import numpy as np
 
 from visual_effects.particles import DiscoLights, HeartConfetti, Thunderstorm
@@ -19,19 +17,19 @@ class VisualEffectManager:
     }
 
     def __init__(self) -> None:
-        self.effects: dict[str, object] = {
+        self.effects = {
             "love": HeartConfetti(),
             "thumbs_down": Thunderstorm(),
             "metal_pose": DiscoLights(),
         }
         self.active_label: str | None = None
-        self.last_frame_time: float | None = None
 
     @classmethod
     def normalize_label(cls, label: str | None) -> str | None:
         if label is None:
             return None
-        return cls.LABELS.get(label.strip().lower().replace(" ", "_"))
+        normalized_label = label.strip().lower().replace(" ", "_")
+        return cls.LABELS.get(normalized_label)
 
     def render(
         self,
@@ -44,8 +42,7 @@ class VisualEffectManager:
         if normalized_label != self.active_label:
             self.active_label = normalized_label
             if normalized_label is not None:
-                effect = self.effects[normalized_label]
-                effect.start(frame.shape)
+                self.effects[normalized_label].start(frame.shape)
 
         if self.active_label is not None:
             self.effects[self.active_label].render(
