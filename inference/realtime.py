@@ -78,9 +78,33 @@ def draw_text(
 
 
 def create_video_window(width: int, height: int) -> None:
-    window_flags = cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO
+    window_flags = cv2.WINDOW_NORMAL | cv2.WINDOW_FREERATIO
     cv2.namedWindow(WINDOW_NAME, window_flags)
     cv2.resizeWindow(WINDOW_NAME, width, height)
+
+
+def fit_frame_to_window(frame, window_width: int, window_height: int):
+    if window_width <= 0 or window_height <= 0:
+        return frame
+
+    frame_height, frame_width = frame.shape[:2]
+    scale = min(window_width / frame_width, window_height / frame_height)
+    resized_width = max(1, round(frame_width * scale))
+    resized_height = max(1, round(frame_height * scale))
+    resized_frame = cv2.resize(
+        frame,
+        (resized_width, resized_height),
+        interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR,
+    )
+
+    canvas = np.zeros((window_height, window_width, 3), dtype=frame.dtype)
+    offset_x = (window_width - resized_width) // 2
+    offset_y = (window_height - resized_height) // 2
+    canvas[
+        offset_y:offset_y + resized_height,
+        offset_x:offset_x + resized_width,
+    ] = resized_frame
+    return canvas
 
 
 def prepare_display_frame(frame, mirror: bool):
@@ -235,6 +259,19 @@ def run_inference(
                 vote_score=vote_score,
                 fps=smoothed_fps,
                 hand_count=hand_count,
+            )
+            try:
+                _, _, display_width, display_height = cv2.getWindowImageRect(
+                    WINDOW_NAME
+                )
+            except cv2.error:
+                display_width = display_frame.shape[1]
+                display_height = display_frame.shape[0]
+
+            display_frame = fit_frame_to_window(
+                display_frame,
+                window_width=display_width,
+                window_height=display_height,
             )
             cv2.imshow(WINDOW_NAME, display_frame)
 
