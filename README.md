@@ -101,8 +101,8 @@ collector/          Dataset capture and gesture registration
 inference/          Prediction, smoothing, and real-time inference loop
 training/           Dataset loading, splitting, training, and evaluation
 vision/             Camera, hand detection, and landmark processing
-visual_effects/     Gesture-triggered OpenCV effects, one module per effect
-docs/                Development and extension guides
+visual_effects/     Gesture-triggered OpenCV effects and their protocol
+docs/               Development and extension guides
 tests/              Unit tests
 models/             Local model artifacts (ignored by Git)
 raw/                Local dataset (ignored by Git)
@@ -111,6 +111,8 @@ raw/                Local dataset (ignored by Git)
 ## Implementation notes
 
 - The classifier labels must match the aliases in `visual_effects/manager.py`. Add an alias there if training labels change.
-- Each visual effect lives in its own module under `visual_effects/`. Follow `docs/VFX_GUIDE.md` when adding one.
+- Each visual effect lives in its own module under `visual_effects/particles/`. Follow `docs/VFX_GUIDE.md` when adding one.
+- Every effect must satisfy the structural contract in `visual_effects/protocols.py`. It does not need to inherit from the protocol.
+- Pyright checks the visual-effect implementations in CI for protocol compatibility.
 - The VFX manager consumes the already-smoothed prediction. It does not alter classifier confidence, prediction logic, or dataset contents.
 - Effects are best-effort overlays. Actual frame rate depends on camera capture, hand detection, model inference, and display performance.
