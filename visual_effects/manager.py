@@ -5,6 +5,7 @@ import numpy as np
 from visual_effects.particles.disco_lights import DiscoLights
 from visual_effects.particles.heart_confetti import HeartConfetti
 from visual_effects.particles.thunderstorm import Thunderstorm
+from visual_effects.protocols import VisualEffect
 
 
 class VisualEffectManager:
@@ -21,7 +22,7 @@ class VisualEffectManager:
     }
 
     def __init__(self) -> None:
-        self.effects = {
+        self.effects: dict[str, VisualEffect] = {
             "love": HeartConfetti(),
             "thumbs_down": Thunderstorm(),
             "metal_pose": DiscoLights(),
