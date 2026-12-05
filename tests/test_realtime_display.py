@@ -1,6 +1,6 @@
 import numpy as np
 
-from inference.realtime import prepare_display_frame
+from inference.realtime import fit_frame_to_window, prepare_display_frame
 
 
 def test_prepare_display_frame_mirrors_when_enabled() -> None:
@@ -61,3 +61,24 @@ def test_create_video_window_preserves_aspect_ratio(monkeypatch) -> None:
         cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO,
     )
     resize_window.assert_called_once_with(WINDOW_NAME, 1280, 720)
+
+
+
+def test_fit_frame_to_window_preserves_aspect_ratio() -> None:
+    frame = np.full((480, 640, 3), 255, dtype=np.uint8)
+
+    result = fit_frame_to_window(frame, window_width=800, window_height=800)
+
+    assert result.shape == (800, 800, 3)
+    np.testing.assert_array_equal(result[0, 0], [0, 0, 0])
+    np.testing.assert_array_equal(result[100, 100], [255, 255, 255])
+
+
+def test_fit_frame_to_window_handles_wide_window() -> None:
+    frame = np.full((480, 640, 3), 255, dtype=np.uint8)
+
+    result = fit_frame_to_window(frame, window_width=1200, window_height=600)
+
+    assert result.shape == (600, 1200, 3)
+    np.testing.assert_array_equal(result[0, 0], [0, 0, 0])
+    np.testing.assert_array_equal(result[100, 100], [255, 255, 255])
