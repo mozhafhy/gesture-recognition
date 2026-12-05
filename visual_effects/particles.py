@@ -289,16 +289,19 @@ class Thunderstorm:
 
 class DiscoLights:
     COLORS = [
-        (255, 45, 190),
-        (30, 210, 255),
-        (80, 255, 80),
-        (255, 130, 35),
-        (210, 70, 255),
-        (255, 245, 70),
+        (255, 35, 210),
+        (20, 220, 255),
+        (80, 255, 65),
+        (255, 115, 20),
+        (210, 55, 255),
+        (255, 245, 45),
+        (35, 90, 255),
+        (70, 255, 210),
     ]
 
     def __init__(self) -> None:
         self.elapsed = 0.0
+        self.random = np.random.default_rng(31)
 
     def start(self, frame_shape: tuple[int, ...]) -> None:
         del frame_shape
@@ -307,36 +310,73 @@ class DiscoLights:
     def render(self, frame: np.ndarray, delta_time: float) -> None:
         self.elapsed += delta_time
         height, width = frame.shape[:2]
-        overlay = frame.copy()
-        light_count = 6
-        beam_length = int(height * 0.92)
-        fixture_y = max(8, int(height * 0.035))
+        fixture_count = 10
+        fixture_y = max(8, int(height * 0.025))
+        beam_end_y = int(height * 1.02)
+        glow = np.zeros_like(frame)
+        beams = np.zeros_like(frame)
 
-        for index in range(light_count):
-            phase = self.elapsed * 1.35 + index * 1.05
-            anchor_x = int((index + 0.5) * width / light_count)
-            swing = math.sin(phase) * width * 0.13
-            target_x = int(np.clip(anchor_x + swing, 0, width - 1))
-            spread = int(width * 0.055)
-            color = self.COLORS[index % len(self.COLORS)]
+        for index in range(fixture_count):
+            phase = self.elapsed * 2.8 + index * 1.17
+            anchor_x = int((index + 0.5) * width / fixture_count)
+            sweep = math.sin(phase) * width * 0.28
+            target_x = int(np.clip(anchor_x + sweep, 0, width - 1))
+            color = self.COLORS[
+                int(self.elapsed * 3.2 + index * 1.7) % len(self.COLORS)
+            ]
+            spread = int(width * (0.045 + 0.025 * (0.5 + 0.5 * math.sin(phase * 1.6))))
 
-            beam_points = np.array(
+            outer_beam = np.array(
                 [
-                    (anchor_x - 5, fixture_y),
-                    (anchor_x + 5, fixture_y),
-                    (target_x + spread, beam_length),
-                    (target_x - spread, beam_length),
+                    (anchor_x - 3, fixture_y),
+                    (anchor_x + 3, fixture_y),
+                    (target_x + spread, beam_end_y),
+                    (target_x - spread, beam_end_y),
                 ],
                 dtype=np.int32,
             )
-            cv2.fillPoly(overlay, [beam_points], color, cv2.LINE_AA)
+            cv2.fillPoly(beams, [outer_beam], color, cv2.LINE_AA)
 
-            cv2.circle(frame, (anchor_x, fixture_y), max(5, width // 150), (235, 235, 255), -1)
-            cv2.circle(frame, (anchor_x, fixture_y), max(3, width // 220), color, -1)
+            inner_beam = np.array(
+                [
+                    (anchor_x - 2, fixture_y),
+                    (anchor_x + 2, fixture_y),
+                    (target_x + max(2, spread // 5), beam_end_y),
+                    (target_x - max(2, spread // 5), beam_end_y),
+                ],
+                dtype=np.int32,
+            )
+            cv2.fillPoly(glow, [inner_beam], tuple(min(255, c + 45) for c in color), cv2.LINE_AA)
 
-        cv2.addWeighted(overlay, 0.18, frame, 0.82, 0, frame)
+            for ray_offset in (-0.55, 0.0, 0.55):
+                ray_target = int(
+                    np.clip(target_x + spread * ray_offset, 0, width - 1)
+                )
+                cv2.line(
+                    glow,
+                    (anchor_x, fixture_y),
+                    (ray_target, beam_end_y),
+                    tuple(min(255, c + 70) for c in color),
+                    max(1, width // 700),
+                    cv2.LINE_AA,
+                )
 
-        for index in range(light_count):
-            anchor_x = int((index + 0.5) * width / light_count)
-            color = self.COLORS[index % len(self.COLORS)]
-            cv2.circle(frame, (anchor_x, fixture_y), max(3, width // 220), color, -1)
+        blur_size = max( nine := 9, (min(width, height) // 18) | 1)
+        blurred_glow = cv2.GaussianBlur(glow, (blur_size, blur_size), 0)
+        cv2.addWeighted(frame, 1.0, beams, 0.16, 0, frame)
+        cv2.addWeighted(frame, 1.0, blurred_glow, 0.42, 0, frame)
+
+        strobe_phase = (self.elapsed * 5.5) % 1.0
+        if strobe_phase < 0.10:
+            flash = np.full_like(frame, (245, 245, 255))
+            cv2.addWeighted(flash, 0.12, frame, 0.88, 0, frame)
+
+        for index in range(fixture_count):
+            anchor_x = int((index + 0.5) * width / fixture_count)
+            color = self.COLORS[
+                int(self.elapsed * 3.2 + index * 1.7) % len(self.COLORS)
+            ]
+            radius = max(5, width // 115)
+            cv2.circle(frame, (anchor_x, fixture_y), radius + 4, color, 2, cv2.LINE_AA)
+            cv2.circle(frame, (anchor_x, fixture_y), radius, (245, 245, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, (anchor_x, fixture_y), max(2, radius // 2), color, -1, cv2.LINE_AA)
