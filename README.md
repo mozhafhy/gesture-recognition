@@ -102,7 +102,7 @@ inference/          Prediction, smoothing, and real-time inference loop
 training/           Dataset loading, splitting, training, and evaluation
 vision/             Camera, hand detection, and landmark processing
 visual_effects/     Gesture-triggered OpenCV effects, one module per effect
- docs/               Development and extension guides
+docs/                Development and extension guides
 tests/              Unit tests
 models/             Local model artifacts (ignored by Git)
 raw/                Local dataset (ignored by Git)
